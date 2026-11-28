@@ -30,23 +30,26 @@ const phisixStockURL = "https://phisix-api3.appspot.com/stocks/%s.json"
 // quoteRow is one per-symbol quote. Nullable numerics are pointers so a
 // closed session serves explicit nulls, never zeros.
 type quoteRow struct {
-	Symbol     string   `json:"symbol"`
-	Name       string   `json:"name"`
-	Close      *float64 `json:"close"`
-	Change     *float64 `json:"change"`
-	ChangePct  *float64 `json:"change_pct"`
-	Open       *float64 `json:"open"`
-	High       *float64 `json:"high"`
-	Low        *float64 `json:"low"`
-	PrevClose  *float64 `json:"prev_close"`
-	Volume     *float64 `json:"volume"`
-	Value      *float64 `json:"value"`
-	MarketCap  *float64 `json:"market_cap"`
-	AsOf       string   `json:"as_of"`
-	Stale      bool     `json:"stale"`
-	Source     string   `json:"source"`
-	Divergence bool     `json:"divergence"`
-	Note       string   `json:"note,omitempty"`
+	Symbol               string            `json:"symbol"`
+	Name                 string            `json:"name"`
+	Close                *float64          `json:"close"`
+	Change               *float64          `json:"change"`
+	ChangePct            *float64          `json:"change_pct"`
+	Open                 *float64          `json:"open"`
+	High                 *float64          `json:"high"`
+	Low                  *float64          `json:"low"`
+	PrevClose            *float64          `json:"prev_close"`
+	Volume               *float64          `json:"volume"`
+	Value                *float64          `json:"value"`
+	MarketCap            *float64          `json:"market_cap"`
+	AsOf                 string            `json:"as_of"`
+	SessionLastCompleted string            `json:"session_last_completed"`
+	SourceAsOf           map[string]string `json:"source_as_of"`
+	FieldSources         map[string]string `json:"field_sources"`
+	Stale                bool              `json:"stale"`
+	Source               string            `json:"source"`
+	Divergence           bool              `json:"divergence"`
+	Note                 string            `json:"note,omitempty"`
 }
 
 // phisixResponse is the phisix stocks/{SYM}.json shape. as_of is a
@@ -55,11 +58,10 @@ type phisixResponse struct {
 	Stocks []struct {
 		Name  string `json:"name"`
 		Price struct {
-			Amount float64 `json:"amount"`
+			Amount *float64 `json:"amount"`
 		} `json:"price"`
-		PercentChange float64 `json:"percentChange"`
-		Volume        float64 `json:"volume"`
-		Symbol        string  `json:"symbol"`
+		Volume *float64 `json:"volume"`
+		Symbol string   `json:"symbol"`
 	} `json:"stocks"`
 }
 
@@ -83,14 +85,19 @@ Two sources are consulted per symbol and merged:
   edge    companyPage/stockData.do — first-party; preferred for OHLC,
           value traded, and market cap (and for close on conflict)
   phisix  phisix-api3.appspot.com — community fast path for
-          close/percent-change/volume
+          close/volume
 
 Either source may fail alone (the row's source field says which answered);
 both failing is a hard typed error. When both serve a close and they differ
 by more than 0.01, divergence:true is set, a warning goes to stderr, and
-the edge close wins. as_of is the last completed PH trading session per the
-trading calendar; before the 16:00 Asia/Manila close gate rows are marked
-stale. A blank edge change cell on a non-trading day is served as explicit
+the edge close wins. EDGE is preferred for every numeric field it provides.
+field_sources identifies each returned numeric field's source. source_as_of
+contains source snapshot dates (not individual trade dates); phisix is undated.
+as_of is the common known snapshot date of the returned numeric fields, or
+an empty string if any field is undated. session_last_completed is only the
+calendar expectation. Unknown or unexpected dates and pre-close quotes are
+stale; a page date alone does not prove a completed end-of-day trade.
+A blank edge change cell on a non-trading day is served as explicit
 nulls with a "closed-session" note, never zeros. A direction-only change
 cell keeps the edge leg and serves null change/change_pct; a numeric
 change_pct is never emitted beside a null change.`,
@@ -169,15 +176,17 @@ func fetchQuote(cmd *cobra.Command, flags *rootFlags, c *client.Client, dbPath, 
 	}
 
 	row := &quoteRow{
-		Symbol: rc.Symbol,
-		Name:   rc.Name,
-		AsOf:   state.LastCompleted,
+		Symbol:               rc.Symbol,
+		Name:                 rc.Name,
+		SessionLastCompleted: state.LastCompleted,
+		SourceAsOf:           map[string]string{},
+		FieldSources:         map[string]string{},
 		// Provisional before the close gate on a trading day.
 		Stale: liveFetchStale(state),
 	}
 
-	// Edge + phisix in parallel (independent sources; client.Get is concurrent-safe
-	// for response bodies; lastContentType is best-effort and may race).
+	// Each parallel leg gets private response metadata; the HTTP transport and
+	// rate limiter remain shared. Never race on Client.lastContentType.
 	var (
 		snap      *pseedge.Snapshot
 		edgeErr   error
@@ -190,7 +199,8 @@ func fetchQuote(cmd *cobra.Command, flags *rootFlags, c *client.Client, dbPath, 
 	go func() {
 		defer srcWG.Done()
 		reqCtx, cancel := boundCtx(cmd.Context(), flags)
-		data, err := c.Get(reqCtx, stockDataPath, map[string]string{
+		edgeClient := *c
+		data, err := edgeClient.Get(reqCtx, stockDataPath, map[string]string{
 			"cmpy_id":     strconv.Itoa(rc.CmpyID),
 			"security_id": strconv.Itoa(rc.SecurityID),
 		})
@@ -209,7 +219,8 @@ func fetchQuote(cmd *cobra.Command, flags *rootFlags, c *client.Client, dbPath, 
 	go func() {
 		defer srcWG.Done()
 		reqCtx, cancel := boundCtx(cmd.Context(), flags)
-		data, err := c.Get(reqCtx, fmt.Sprintf(phisixStockURL, url.PathEscape(rc.Symbol)), nil)
+		mirrorClient := *c
+		data, err := mirrorClient.Get(reqCtx, fmt.Sprintf(phisixStockURL, url.PathEscape(rc.Symbol)), nil)
 		cancel()
 		if err != nil {
 			phisixErr = err
@@ -219,13 +230,19 @@ func fetchQuote(cmd *cobra.Command, flags *rootFlags, c *client.Client, dbPath, 
 		if err := json.Unmarshal(data, &p); err != nil || len(p.Stocks) == 0 {
 			phisixErr = fmt.Errorf("phisix %s: response has no stocks entry", rc.Symbol)
 		} else {
-			phisix = &p
+			for i, stock := range p.Stocks {
+				if strings.EqualFold(stock.Symbol, rc.Symbol) && stock.Price.Amount != nil {
+					p.Stocks = p.Stocks[i : i+1]
+					phisix = &p
+					break
+				}
+			}
+			if phisix == nil {
+				phisixErr = fmt.Errorf("phisix %s: response has no matching priced stock", rc.Symbol)
+			}
 		}
 	}()
 	srcWG.Wait()
-	if mcap != nil {
-		row.MarketCap = mcap
-	}
 
 	if snap == nil && phisix == nil {
 		return nil, apiErr(fmt.Errorf("quote %s: both sources failed — edge: %v; phisix: %v", rc.Symbol, edgeErr, phisixErr))
@@ -242,77 +259,83 @@ func fetchQuote(cmd *cobra.Command, flags *rootFlags, c *client.Client, dbPath, 
 		fmt.Fprintf(cmd.ErrOrStderr(), "warning: quote %s: edge source failed (%v); serving phisix only\n", rc.Symbol, edgeErr)
 	}
 
+	// Only non-null returned numerics take part in provenance and dating.
+	set := func(field string, target **float64, value *float64, source string) {
+		if value != nil {
+			*target = value
+			row.FieldSources[field] = source
+		}
+	}
 	if phisix != nil {
+		row.SourceAsOf["phisix"] = "" // Mirror's synthetic stamp is not a snapshot date.
 		s := phisix.Stocks[0]
 		if row.Name == "" {
-			// Same issuer-string hardening as edge-parsed names: the phisix
-			// mirror is community-operated, so its strings are untrusted too.
 			row.Name = pseedge.CleanText(s.Name)
 		}
-		amount := s.Price.Amount
-		row.Close = &amount
-		pct := s.PercentChange
-		row.ChangePct = &pct
-		vol := s.Volume
-		row.Volume = &vol
+		set("close", &row.Close, s.Price.Amount, "phisix")
+		set("volume", &row.Volume, s.Volume, "phisix")
 	}
-
 	if snap != nil {
+		row.SourceAsOf["edge"], _ = parseEdgeAsOfDate(snap.AsOf)
 		if snap.Name != "" {
 			row.Name = snap.Name
 		}
-		row.Open = snap.Open
-		row.High = snap.High
-		row.Low = snap.Low
-		row.PrevClose = snap.PrevClose
-		row.Value = snap.Value
-		if row.Volume == nil {
-			row.Volume = snap.Volume
-		}
-
-		// Cross-source close check: prefer edge, flag divergence > 0.01.
+		set("open", &row.Open, snap.Open, "edge")
+		set("high", &row.High, snap.High, "edge")
+		set("low", &row.Low, snap.Low, "edge")
+		set("prev_close", &row.PrevClose, snap.PrevClose, "edge")
+		set("value", &row.Value, snap.Value, "edge")
+		set("market_cap", &row.MarketCap, mcap, "edge")
+		set("volume", &row.Volume, snap.Volume, "edge")
 		if snap.LastTradedPrice != nil {
 			if row.Close != nil && math.Abs(*row.Close-*snap.LastTradedPrice) > 0.01 {
 				row.Divergence = true
-				fmt.Fprintf(cmd.ErrOrStderr(),
-					"warning: quote %s: edge close %.4f vs phisix close %.4f diverge by more than 0.01; preferring edge\n",
-					rc.Symbol, *snap.LastTradedPrice, *row.Close)
+				fmt.Fprintf(cmd.ErrOrStderr(), "warning: quote %s: edge close %.4f vs phisix close %.4f diverge by more than 0.01; preferring edge\n", rc.Symbol, *snap.LastTradedPrice, *row.Close)
 			}
-			row.Close = snap.LastTradedPrice
+			set("close", &row.Close, snap.LastTradedPrice, "edge")
 		}
-
-		if snap.Change != nil {
-			row.Change = snap.Change
-		}
-		if snap.PctChange != nil {
-			row.ChangePct = snap.PctChange
-		}
-
-		// Blank edge change cell = explicit closed-session state; a
-		// direction-only cell ("down (%)") is not. (The parser hard-errors
-		// on a non-blank cell it cannot match, so nil here really does mean
-		// the cell was blank, not markup drift.)
+		set("change", &row.Change, snap.Change, "edge")
+		set("change_pct", &row.ChangePct, snap.PctChange, "edge")
 		if snap.Change == nil && snap.PctChange == nil && !snap.ChangeMagnitudeMissing {
-			row.Change = nil
-			row.ChangePct = nil
 			row.Note = "closed-session"
 		}
-
-		// The page's own As-of stamp predating the last completed session
-		// (e.g. a suspended issue) also marks the row stale.
-		if d, ok := parseEdgeAsOfDate(snap.AsOf); ok && d < state.LastCompleted {
-			row.Stale = true
-			if row.Note == "" {
-				row.Note = "edge page as-of " + d + " predates last completed session"
-			}
-		}
 	}
-
 	enforceChangePair(row)
-
+	if row.ChangePct == nil {
+		delete(row.FieldSources, "change_pct")
+	}
 	if !state.TradingDay && row.Note == "" {
 		row.Note = "closed-session"
 	}
+
+	unknown := len(row.FieldSources) == 0
+	for _, source := range row.FieldSources {
+		date := row.SourceAsOf[source]
+		if date == "" {
+			unknown = true
+		}
+		if row.AsOf == "" {
+			row.AsOf = date
+		} else if date != row.AsOf {
+			unknown = true
+		}
+	}
+	reason := ""
+	if unknown {
+		row.AsOf = ""
+		row.Stale = true
+		reason = "snapshot date unknown for one or more returned fields"
+	} else if row.AsOf != state.LastCompleted {
+		row.Stale = true
+		reason = "source snapshot date " + row.AsOf + " differs from last completed session"
+	}
+	if reason != "" {
+		if row.Note != "" {
+			row.Note += "; "
+		}
+		row.Note += reason
+	}
+
 	return row, nil
 }
 

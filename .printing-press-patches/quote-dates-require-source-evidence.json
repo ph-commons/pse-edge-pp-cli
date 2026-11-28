@@ -1,0 +1,13 @@
+{
+  "schema_version": 2,
+  "id": "quote-dates-require-source-evidence",
+  "applied_at": "2026-11-29",
+  "base_run_id": "20260727-155656-a8a699bf",
+  "base_printing_press_version": "4.29.0",
+  "summary": "Quote snapshot dates require evidence from the sources of returned numeric fields; calendar expectations never substitute for unknown dates.",
+  "reason": "Mixed-source or undated quotes can otherwise look like a completed trading session. Preserve per-field provenance, EDGE numeric precedence, explicit unknown dates and stale status, and nullable absent mirror values.",
+  "files": [
+    "internal/cli/quote.go",
+    "internal/cli/quote_freshness_test.go"
+  ]
+}

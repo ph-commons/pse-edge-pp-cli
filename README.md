@@ -2,7 +2,7 @@
 
 **Agent-native Philippine Stock Exchange CLI — quotes, filings, and a local price history no free API serves.**
 
-Every figure carries its source and as-of trading date, so agents can quote the tape without narrating stale prices. Sync builds a local SQLite registry and EOD history (backfillable to 2021 for the PSEi), unlocking history, drift, breadth, and movers commands that no PSE endpoint can answer. Dual-sourced quotes survive either upstream dying.
+Quotes identify each numeric field’s source and report known source snapshot dates. Unknown dates stay explicit instead of borrowing the trading calendar. Sync builds a local SQLite registry and EOD history (backfillable to 2021 for the PSEi), unlocking history, drift, breadth, and movers commands that no PSE endpoint can answer. Dual-sourced quotes survive either upstream dying.
 
 Created by [Nestor G Pestelos Jr](https://npestelos.com).
 
@@ -467,7 +467,7 @@ Static request headers can be configured under `headers`; per-command header ove
 - Run the `list` command to see available items
 
 ### API-specific
-- **quote shows stale: true or blank change fields** — Run pse-edge-pp-cli session — weekends and PH holidays are non-trading sessions; the last completed trading day is the honest as-of
+- **quote shows stale: true or blank fields** — Inspect `field_sources` and `source_as_of`. `as_of` is a common known source snapshot date, not a trade timestamp; it is `""` when any returned numeric field is undated. `session_last_completed` is the calendar expectation, not evidence of a quote date. Phisix has no trusted snapshot date, so mirror-only or mixed quotes may be undated. Weekends and holidays can also leave change fields blank. EDGE is preferred for every numeric field it supplies, including volume.
 - **Edge endpoints intermittently return 404 or empty shells** — The JBoss backend has outage episodes; quote falls back to the other source automatically — re-run doctor to see per-source status
 - **history or drift returns empty for a ticker** — Run pse-edge-pp-cli stale to check sync coverage, then pse-edge-pp-cli sync --resources prices --since 90d
 - **filings omits a disclosure visible on the official viewer** — PSE EDGE search is not a complete corpus (issue #10). Check JSON `warnings`, `complete`, and `freshness_gap_days`. Look up a known `edge_no` with `pse-edge-pp-cli filings get --edge-no <hash> --json` or open the viewer URL directly

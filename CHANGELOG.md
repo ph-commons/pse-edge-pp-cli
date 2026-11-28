@@ -15,6 +15,8 @@ automation for this independent repo (that rule applies only when publishing
 
 ### Fixed
 
+- Quote dates now reflect known source snapshots instead of the calendar. Expose field sources, source dates and the expected completed session; unknown dates remain empty and stale. Prefer EDGE volume and preserve explicit nulls for absent mirror fields.
+
 - Agent docs and CLI/MCP context now make local learning conditional on an explicit request and workspace policy. Routine agent guidance uses the existing no-learn switch instead of requiring recall and background teaching; learning commands and existing data are preserved.
 - Require Go 1.27.4 for builds and releases to address GO-2026-6859 in the standard library; align CI, release verification and install requirements.
 

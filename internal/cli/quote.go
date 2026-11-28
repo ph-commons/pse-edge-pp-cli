@@ -85,7 +85,7 @@ Two sources are consulted per symbol and merged:
   edge    companyPage/stockData.do — first-party; preferred for OHLC,
           value traded, and market cap (and for close on conflict)
   phisix  phisix-api3.appspot.com — community fast path for
-          close/percent-change/volume
+          close/volume
 
 Either source may fail alone (the row's source field says which answered);
 both failing is a hard typed error. When both serve a close and they differ

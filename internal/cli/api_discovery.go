@@ -35,7 +35,7 @@ Run 'api <interface>' to see that interface's methods.`,
 			if len(args) > 0 {
 				target := strings.ToLower(args[0])
 				for _, child := range root.Commands() {
-					if child.Hidden && strings.ToLower(child.Name()) == target {
+					if child.Hidden && child.Annotations["pp:retired"] != "true" && strings.ToLower(child.Name()) == target {
 						methods := child.Commands()
 						// JSON envelope: {interface, short, methods: [{name, short}, ...]}.
 						if flags.asJSON {
@@ -75,7 +75,7 @@ Run 'api <interface>' to see that interface's methods.`,
 			}
 			var ifaces []ifaceEntry
 			for _, child := range root.Commands() {
-				if child.Hidden {
+				if child.Hidden && child.Annotations["pp:retired"] != "true" {
 					ifaces = append(ifaces, ifaceEntry{Name: child.Name(), Short: child.Short})
 				}
 			}

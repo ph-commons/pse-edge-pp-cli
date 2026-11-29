@@ -124,12 +124,12 @@ func TestMCPRegisterToolsPreservesTypedSpecialTools(t *testing.T) {
 	}
 }
 
-func TestMCPHidesCommandsRequiringCallerFiles(t *testing.T) {
+func TestMCPHidesUnavailableCommands(t *testing.T) {
 	s := server.NewMCPServer("pse-edge", "test")
 	RegisterTools(s)
-	for _, name := range []string{"filings_day", "import"} {
+	for _, name := range []string{"filings_day", "import", "workflow_archive"} {
 		if s.GetTool(name) != nil {
-			t.Errorf("file-dependent tool %q must not be exposed", name)
+			t.Errorf("unavailable tool %q must not be exposed", name)
 		}
 	}
 }

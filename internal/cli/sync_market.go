@@ -26,6 +26,7 @@ import (
 	"github.com/ph-commons/pse-edge-pp-cli/internal/pseedge"
 	"github.com/ph-commons/pse-edge-pp-cli/internal/store"
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 const (
@@ -49,25 +50,48 @@ func init() {
 			if c.Name() == "sync" {
 				marketCmd := newSyncMarketCmd(flags)
 				c.AddCommand(marketCmd)
-				// The spec's resources are HTML/param-gated, so the generated
-				// generic sync has no default resources and a bare `sync` is a
-				// runtime no-op. Delegate the bare invocation (no flags, no
-				// args) to the real population path, `sync market`, so
-				// store-dependent commands always have an advertised sync.
+				c.Short = "Sync market data by default, or explicitly selected generic resources"
+				c.Long = "Without --resources, run market sync. Output/runtime flags preserve this default; --db and --since are forwarded. Generic-only options require explicit resources.\n\nExplicit --resources mode:\n" + c.Long
+				c.Example = `  pse-edge-pp-cli sync --json
+  pse-edge-pp-cli sync --since 14d --db market.db
+  pse-edge-pp-cli sync market --symbols AT --since 14d
+  pse-edge-pp-cli sync --resources companies --json`
+				// Default to the supported market path; formatting/runtime flags do
+				// not select resources. Keep explicit generic-resource sync intact.
 				origRunE := c.RunE
+				c.Args = cobra.NoArgs
 				c.RunE = func(cmd *cobra.Command, args []string) error {
-					if len(args) == 0 && cmd.Flags().NFlag() == 0 {
-						fmt.Fprintln(cmd.ErrOrStderr(), "sync: no resources specified — running 'sync market' (registry + index + composite)")
-						// Pass the live outer cmd: marketCmd never went through
-						// Execute, so its own context is nil (store open would
-						// deadlock). The closure only uses cmd for
-						// Context()/writers; its flag vars keep their defaults.
-						return marketCmd.RunE(cmd, nil)
+					resources, err := cmd.Flags().GetStringSlice("resources")
+					if err != nil {
+						return err
 					}
-					if origRunE != nil {
+					if len(resources) > 0 {
 						return origRunE(cmd, args)
 					}
-					return cmd.Help()
+					if cmd.Flags().Changed("resources") {
+						return usageErr(fmt.Errorf("--resources requires at least one resource; omit it to run 'sync market'"))
+					}
+					var optionErr error
+					// Local flags belong to generic sync. Profiles use Value.Set rather
+					// than Changed, so inspect effective non-default values as well.
+					cmd.LocalNonPersistentFlags().VisitAll(func(f *pflag.Flag) {
+						if optionErr != nil || f.Name == "help" || (!f.Changed && f.Value.String() == f.DefValue) {
+							return
+						}
+						switch f.Name {
+						case "db", "since":
+							optionErr = marketCmd.Flags().Set(f.Name, f.Value.String())
+						default:
+							optionErr = usageErr(fmt.Errorf("--%s requires explicit --resources; use 'sync market --help' for market options", f.Name))
+						}
+					})
+					if optionErr != nil {
+						return optionErr
+					}
+					fmt.Fprintln(cmd.ErrOrStderr(), "sync: no resources specified — running 'sync market' (registry + index + composite)")
+					// Use the executing command's context/writers and the child's bound
+					// option values. The child has not been executed by Cobra.
+					return marketCmd.RunE(cmd, nil)
 				}
 				return
 			}

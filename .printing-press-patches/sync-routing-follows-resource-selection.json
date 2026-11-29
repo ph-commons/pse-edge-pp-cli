@@ -1,0 +1,15 @@
+{
+  "schema_version": 2,
+  "id": "sync-routing-follows-resource-selection",
+  "applied_at": "2026-11-30",
+  "base_run_id": "20260727-155656-a8a699bf",
+  "base_printing_press_version": "4.29.0",
+  "summary": "Default market sync is selected by resource intent, never by the presence of output/runtime flags; preserve effective database/window options and explicit generic selection.",
+  "reason": "Counting changed flags makes agent and JSON invocations silently sync no resources. Profile values need effective-value handling, unsupported generic controls must fail clearly, and explicit empty MCP selections must not become an omitted broad market request.",
+  "files": [
+    "internal/cli/sync_market.go",
+    "internal/cli/sync_routing_test.go",
+    "internal/mcp/cobratree/shellout.go",
+    "internal/mcp/cobratree/shellout_test.go"
+  ]
+}

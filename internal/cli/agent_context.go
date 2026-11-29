@@ -8,10 +8,10 @@ import (
 	"os"
 	"sort"
 
-	"github.com/spf13/cobra"
-	"github.com/spf13/pflag"
 	"github.com/ph-commons/pse-edge-pp-cli/internal/cliutil"
 	"github.com/ph-commons/pse-edge-pp-cli/internal/learn"
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 )
 
 // agentContextSchemaVersion is bumped on any breaking change to the JSON
@@ -180,7 +180,7 @@ func collectAgentCommands(c *cobra.Command) []agentContextCommand {
 
 	out := make([]agentContextCommand, 0, len(children))
 	for _, sub := range children {
-		if sub.Name() == "agent-context" {
+		if sub.Name() == "agent-context" || sub.Annotations["pp:retired"] == "true" {
 			continue
 		}
 		entry := agentContextCommand{

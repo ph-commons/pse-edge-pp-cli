@@ -48,7 +48,7 @@ Missing or **stale** (release **v0.1.0**+):
 
 **Do not run skill commands until `--version` works.** Prefer release tarball (`0.1.0+`); bare `go install` may show module/VCS pseudo-version, not forever-`0.0.0-dev` after resolveVersion.
 
-MCP: `go install …/pse-edge-pp-mcp@latest` → `claude mcp add pse-edge-pp-mcp -- pse-edge-pp-mcp`. Set `PSE_EDGE_HOME` in the host environment. MCP callers cannot select local paths; `filings day` and `import` remain CLI-only.
+MCP: `go install …/pse-edge-pp-mcp@latest` → `claude mcp add pse-edge-pp-mcp -- pse-edge-pp-mcp`. Set `PSE_EDGE_HOME` in the host environment. MCP callers cannot select local paths; `filings day` remains CLI-only. `import` and `workflow archive` are retired; use `sync market` for supported local market-data collection.
 
 ## Anti-triggers
 

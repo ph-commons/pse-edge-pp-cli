@@ -28,11 +28,6 @@ var resourceDetailPaths = map[string]string{ // #nosec G101 -- endpoint paths, n
 	"quotes": "/stocks/{symbol}.json",
 }
 
-var resourceWritePaths = map[string]string{ // #nosec G101 -- endpoint paths, not credentials.
-	"disclosures": "/announcements/search.ax",
-	"prices":      "/common/DisclosureCht.ax",
-}
-
 var resourceReadConfigs = map[string]resourceReadConfig{
 	"companies": {responsePath: "", pageSize: 100},
 }
@@ -42,13 +37,6 @@ func resourceReadPath(resource string) (string, error) {
 		return path, nil
 	}
 	return "", fmt.Errorf("unknown readable resource %q", resource)
-}
-
-func resourceWritePath(resource string) (string, error) {
-	if path, ok := resourceWritePaths[resource]; ok {
-		return path, nil
-	}
-	return "", fmt.Errorf("unknown writable resource %q", resource)
 }
 
 func resourceDetailPath(resource, escapedID string) (string, error) {

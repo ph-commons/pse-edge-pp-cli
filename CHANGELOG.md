@@ -13,6 +13,10 @@ automation for this independent repo (that rule applies only when publishing
 
 ## [Unreleased]
 
+### Removed
+
+- Retire unsupported `import` and empty `workflow archive` behavior. Existing invocations fail with explanatory usage errors; help, agent discovery and MCP no longer advertise them. Preserve local data and `workflow status`; use `sync market` for supported market-data collection.
+
 ### Fixed
 
 - Quote dates now reflect known source snapshots instead of the calendar. Expose field sources, source dates and the expected completed session; unknown dates remain empty and stale. Prefer EDGE volume and preserve explicit nulls for absent mirror fields.

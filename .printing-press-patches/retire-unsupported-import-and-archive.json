@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "id": "retire-unsupported-import-and-archive",
+  "applied_at": "2026-11-29",
+  "base_run_id": "20260727-155656-a8a699bf",
+  "base_printing_press_version": "4.29.0",
+  "summary": "Do not advertise unsupported data imports or empty archive workflows; retained command names must reject before performing their former operations.",
+  "reason": "Read-only PSE endpoints cannot create/upsert arbitrary records, and an empty archive list reports false success. Hide retired tombstones from help, agent/API discovery and MCP while preserving supported market sync, status and existing data.",
+  "files": [
+    "internal/cli/import.go",
+    "internal/cli/channel_workflow.go",
+    "internal/cli/resource_paths.go",
+    "internal/cli/agent_context.go",
+    "internal/cli/api_discovery.go",
+    "internal/cli/retired_commands_test.go",
+    "internal/mcp/tools_test.go"
+  ]
+}

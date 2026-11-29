@@ -19,6 +19,8 @@ automation for this independent repo (that rule applies only when publishing
 
 ### Fixed
 
+- Route default `sync` to market sync even with output/runtime flags; preserve database/window profile values and explicit generic resource sync. Reject unsupported generic-only options without resources and preserve explicit empty MCP resource selections for validation.
+
 - Quote dates now reflect known source snapshots instead of the calendar. Expose field sources, source dates and the expected completed session; unknown dates remain empty and stale. Prefer EDGE volume and preserve explicit nulls for absent mirror fields.
 
 - Agent docs and CLI/MCP context now make local learning conditional on an explicit request and workspace policy. Routine agent guidance uses the existing no-learn switch instead of requiring recall and background teaching; learning commands and existing data are preserved.

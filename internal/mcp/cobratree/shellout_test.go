@@ -960,3 +960,10 @@ func toolResultText(result *mcplib.CallToolResult) string {
 	}
 	return text.Text
 }
+
+func TestCliArgsFromMCPPreservesEmptyResourceSelection(t *testing.T) {
+	got := cliArgsFromMCP(map[string]any{"resources": ""}, nil)
+	if !reflect.DeepEqual(got, []string{"--resources", ""}) {
+		t.Fatalf("explicit empty selection lost: %v", got)
+	}
+}

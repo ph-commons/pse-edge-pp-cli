@@ -268,7 +268,9 @@ func cliArgsFromMCP(args map[string]any, blocked map[string]bool) []string {
 		case float64:
 			out = append(out, "--"+k, strconv.FormatFloat(tv, 'f', -1, 64))
 		case string:
-			if tv != "" {
+			// An explicit empty resource selection must reach CLI validation;
+			// dropping it would broaden a sync into the default market path.
+			if tv != "" || k == "resources" {
 				out = append(out, "--"+k, tv)
 			}
 		case []any:

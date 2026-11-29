@@ -170,3 +170,5 @@ and fetch current market data rather than reusing remembered values.
 4. Ambiguous → `<cmd> --help`.
 
 `quote` emits `field_sources` for each non-null numeric field and `source_as_of` for source snapshot dates. EDGE takes precedence, including volume. `as_of` is the common known snapshot date of returned fields, otherwise `""` with `stale:true`; phisix is undated. `session_last_completed` is only a calendar expectation. A page snapshot date is not proof of the last trade date or completed EOD trading. Consumers must handle empty `as_of`.
+
+`sync` defaults to market sync with or without output/runtime flags. CLI `--db` and `--since` (including profile values) are forwarded; omitted options retain market defaults. Use `--resources companies` for generic sync. Generic-only flags require explicit resources, and an explicitly empty resource selection fails rather than widening the sync. MCP callers still cannot choose a local database path.

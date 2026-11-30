@@ -13,6 +13,12 @@ automation for this independent repo (that rule applies only when publishing
 
 ## [Unreleased]
 
+## [0.1.13] - 2026-11-30
+
+### Changed
+
+- Update MCP-Go to 1.6.0, pflag to 1.1.0, golang.org/x/net to 0.63.0 and modernc.org/sqlite to 1.62.0.
+
 ### Removed
 
 - Retire unsupported `import` and empty `workflow archive` behavior. Existing invocations fail with explanatory usage errors; help, agent discovery and MCP no longer advertise them. Preserve local data and `workflow status`; use `sync market` for supported market-data collection.
@@ -20,9 +26,7 @@ automation for this independent repo (that rule applies only when publishing
 ### Fixed
 
 - Route default `sync` to market sync even with output/runtime flags; preserve database/window profile values and explicit generic resource sync. Reject unsupported generic-only options without resources and preserve explicit empty MCP resource selections for validation.
-
 - Quote dates now reflect known source snapshots instead of the calendar. Expose field sources, source dates and the expected completed session; unknown dates remain empty and stale. Prefer EDGE volume and preserve explicit nulls for absent mirror fields.
-
 - Agent docs and CLI/MCP context now make local learning conditional on an explicit request and workspace policy. Routine agent guidance uses the existing no-learn switch instead of requiring recall and background teaching; learning commands and existing data are preserved.
 - Require Go 1.27.4 for builds and releases to address GO-2026-6859 in the standard library; align CI, release verification and install requirements.
 
